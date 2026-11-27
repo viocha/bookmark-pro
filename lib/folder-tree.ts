@@ -1,4 +1,4 @@
-// Shared folder tree types and utilities used by MoveDialog and Popup
+// 共享文件夹树类型和工具
 
 import { isFolder, isProtectedNode } from '@/lib/bookmark-api';
 
@@ -8,18 +8,23 @@ export interface FolderNode {
   children: FolderNode[];
   parentId?: string;
   childCount: number;
+  folderType?: chrome.bookmarks.BookmarkTreeNode['folderType'];
+  unmodifiable?: chrome.bookmarks.BookmarkTreeNode['unmodifiable'];
 }
 
-export function buildFolderTree(node: chrome.bookmarks.BookmarkTreeNode): FolderNode[] {
+export function buildFolderTree(node: chrome.bookmarks.BookmarkTreeNode, inheritedManaged = false): FolderNode[] {
   if (!node.children) return [];
+  const managed = inheritedManaged || !!node.unmodifiable || node.folderType === 'managed';
   return node.children
     .filter((c) => isFolder(c))
     .map((c) => ({
       id: c.id,
       title: c.title || (isProtectedNode(c) ? ({ '1': '书签栏', '2': '其他书签', '3': '移动设备书签' }[c.id] ?? c.id) : '(无标题)'),
-      children: buildFolderTree(c),
+      children: buildFolderTree(c, managed),
       parentId: c.parentId,
       childCount: c.children?.length ?? 0,
+      folderType: c.folderType,
+      unmodifiable: managed ? 'managed' : c.unmodifiable,
     }));
 }
 
@@ -87,4 +92,31 @@ export function collectAllIds(nodes: FolderNode[]): Set<string> {
   };
   walk(nodes);
   return ids;
+}
+
+/** 移动目标不能位于自身子树；删除不能影响待处理的书签或文件夹。 */
+export function getFolderPickerConstraints(
+  tree: chrome.bookmarks.BookmarkTreeNode[],
+  sourceIds: ReadonlySet<string>,
+  initialFolderId: string,
+) {
+  const disabledIds = new Set<string>();
+  const deleteDisabledIds = new Set<string>();
+  function visit(node: chrome.bookmarks.BookmarkTreeNode, excluded: boolean, readOnly: boolean): boolean {
+    const source = sourceIds.has(node.id);
+    const folder = isFolder(node);
+    const blocked = excluded || (folder && source);
+    const managed = readOnly || !!node.unmodifiable || node.folderType === 'managed';
+    if (folder && (blocked || managed)) disabledIds.add(node.id);
+    let containsSource = source || node.id === initialFolderId;
+    for (const child of node.children ?? []) {
+      if (visit(child, blocked, managed)) containsSource = true;
+    }
+    if (folder && (containsSource || managed || isProtectedNode(node))) {
+      deleteDisabledIds.add(node.id);
+    }
+    return containsSource;
+  }
+  for (const node of tree) visit(node, false, false);
+  return { disabledIds, deleteDisabledIds };
 }

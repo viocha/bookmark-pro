@@ -1,8 +1,8 @@
 import { getBookmarkInsertIndex, moveBookmark, updateBookmark } from './bookmark-api';
 import type { InsertPosition } from '@/hooks/useSettings';
 
-/** 保存 Popup 编辑；切换文件夹或明确选择位置时应用顶部、底部排序。 */
-export async function savePopupBookmark({
+/** 保存书签修改；仅新增书签或跨文件夹移动时应用插入位置。 */
+export async function saveBookmarkChanges({
   id,
   title,
   url,

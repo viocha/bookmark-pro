@@ -26,6 +26,7 @@ export function FolderTreeItem({
   selectedId,
   expandedIds,
   disabledIds,
+  deleteDisabledIds,
   editingId,
   editingTitle,
   contextMenuId,
@@ -44,6 +45,7 @@ export function FolderTreeItem({
   selectedId: string | null;
   expandedIds: Set<string>;
   disabledIds: Set<string>;
+  deleteDisabledIds: Set<string>;
   editingId: string | null;
   editingTitle: string;
   contextMenuId: string | null;
@@ -210,7 +212,7 @@ export function FolderTreeItem({
             finalFocus={() => !suppressCloseAutoFocusRef.current}
           >
             <ContextMenuGroup>
-              <ContextMenuItem onClick={() => {
+              <ContextMenuItem disabled={!!node.unmodifiable || node.folderType === 'managed'} onClick={() => {
                 suppressCloseAutoFocusRef.current = true;
                 onCreateFolder(node.id);
               }}>
@@ -225,6 +227,7 @@ export function FolderTreeItem({
                     重命名
                   </ContextMenuItem>
                   <ContextMenuItem
+                    disabled={deleteDisabledIds.has(node.id)}
                     onClick={() => onDelete(node.id)}
                     variant="destructive"
                   >
@@ -246,6 +249,7 @@ export function FolderTreeItem({
             selectedId={selectedId}
             expandedIds={expandedIds}
             disabledIds={disabledIds}
+            deleteDisabledIds={deleteDisabledIds}
             editingId={editingId}
             editingTitle={editingTitle}
             contextMenuId={contextMenuId}

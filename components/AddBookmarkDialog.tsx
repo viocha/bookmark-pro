@@ -14,6 +14,8 @@ import { FieldGroup } from '@/components/ui/field';
 import { BookmarkFormFields } from '@/components/BookmarkFormFields';
 import { focusBookmarkTitle } from '@/lib/bookmark-form-focus';
 import { InsertPositionField } from '@/components/InsertPositionField';
+import { BookmarkFolderField } from '@/components/BookmarkFolderField';
+import { saveBookmarkChanges } from '@/lib/bookmark-form';
 
 export function AddBookmarkDialog() {
   const {
@@ -23,14 +25,15 @@ export function AddBookmarkDialog() {
     addBookmarkUrl,
     closeAddBookmarkDialog,
     finishCloseAddBookmarkDialog,
-    editNode,
+    tree,
+    loadTree,
     deleteNode,
-    moveNode,
   } = useBookmarkStore();
   const bookmarkInsertPosition = useSettings((s) => s.bookmarkInsertPosition);
 
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
+  const [folderId, setFolderId] = useState('1');
   const [position, setPosition] = useState<InsertPosition>('bottom');
   const titleInputRef = useRef<HTMLTextAreaElement>(null);
   const urlInputRef = useRef<HTMLTextAreaElement>(null);
@@ -39,10 +42,12 @@ export function AddBookmarkDialog() {
     if (addBookmarkDialogOpen) {
       setTitle(addBookmarkTitle);
       setUrl(addBookmarkUrl);
+      setFolderId(addBookmarkNode?.parentId ?? '1');
       setPosition(bookmarkInsertPosition);
     }
   }, [
     addBookmarkDialogOpen,
+    addBookmarkNode,
     addBookmarkTitle,
     addBookmarkUrl,
     bookmarkInsertPosition,
@@ -50,25 +55,15 @@ export function AddBookmarkDialog() {
 
   const handleDone = async () => {
     if (!addBookmarkNode) return;
-    // Save any edits user made to name/url
-    const changes: { title?: string; url?: string } = {};
-    if (title !== addBookmarkTitle) changes.title = title;
-    if (url !== addBookmarkUrl) changes.url = url;
-    if (Object.keys(changes).length > 0) {
-      await editNode(addBookmarkNode.id, changes);
-    }
-    // Always apply the selected insert position
-    if (addBookmarkNode.parentId) {
-      const parentId = addBookmarkNode.parentId;
-      if (position === 'top') {
-        const children = await chrome.bookmarks.getChildren(parentId);
-        const folders = children.filter((c) => !c.url);
-        await moveNode(addBookmarkNode.id, { parentId, index: folders.length });
-      } else {
-        // Append to end (no index = bottom)
-        await moveNode(addBookmarkNode.id, { parentId });
-      }
-    }
+    await saveBookmarkChanges({
+      id: addBookmarkNode.id,
+      title,
+      url,
+      parentId: folderId,
+      position,
+      reposition: true,
+    });
+    await loadTree();
     closeAddBookmarkDialog();
   };
 
@@ -99,7 +94,7 @@ export function AddBookmarkDialog() {
         <DialogHeader>
           <DialogTitle>已添加书签</DialogTitle>
           <DialogDescription className="sr-only">
-            编辑名称、网址和插入位置
+            编辑名称、网址、文件夹和插入位置
           </DialogDescription>
         </DialogHeader>
         <FieldGroup>
@@ -117,6 +112,14 @@ export function AddBookmarkDialog() {
                 void handleDone();
               }
             }}
+          />
+          <BookmarkFolderField
+            folderId={folderId}
+            bookmarkTree={tree}
+            browse
+            sourceIds={addBookmarkNode ? [addBookmarkNode.id] : []}
+            onTreeChange={tree => useBookmarkStore.setState({ tree })}
+            onChange={(folder) => setFolderId(folder.id)}
           />
           <InsertPositionField value={position} onChange={setPosition} />
         </FieldGroup>

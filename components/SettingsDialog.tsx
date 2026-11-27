@@ -111,7 +111,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[min(40rem,calc(100dvh-2rem))] min-h-0 grid-rows-[auto_minmax(0,1fr)]">
+      <DialogContent className="h-[min(40rem,calc(100dvh-1rem))] min-h-0 grid-rows-[auto_minmax(0,1fr)]">
         <DialogHeader>
           <DialogTitle>设置</DialogTitle>
           <DialogDescription className="sr-only">

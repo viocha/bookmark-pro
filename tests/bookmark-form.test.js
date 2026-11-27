@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { savePopupBookmark } from '../lib/popup-bookmark';
+import { saveBookmarkChanges } from '../lib/bookmark-form';
 
 const originalChrome = globalThis.chrome;
 afterEach(() => { globalThis.chrome = originalChrome; });
@@ -19,7 +19,7 @@ function setup() {
     },
     storage: { local: { set: async values => { stored.push(values); } } },
   };
-  const save = overrides => savePopupBookmark({
+  const save = overrides => saveBookmarkChanges({
     id: bookmark.id,
     title: bookmark.title,
     url: bookmark.url,
@@ -55,7 +55,7 @@ test('仅修改名称和网址时保持现有排序', async () => {
   expect(stored).toEqual([]);
 });
 
-test('在更多面板选择原文件夹并明确选择底部时可以重新排序', async () => {
+test('新增书签选择底部时可以在原文件夹内重新排序', async () => {
   const { save, moves } = setup();
   await save({ position: 'bottom', reposition: true });
   expect(moves).toEqual([{ id: 'bookmark', destination: { parentId: 'source', index: undefined } }]);
@@ -68,4 +68,11 @@ test('书签已被删除时跳过保存', async () => {
   expect(moves).toEqual([]);
   expect(updates).toEqual([]);
   expect(stored).toEqual([]);
+});
+
+test('编辑时选择插入位置后又切回原文件夹，保持原有排序', async () => {
+  const { save, moves, updates } = setup();
+  await save({ position: 'top', title: '新名称', reposition: false });
+  expect(moves).toEqual([]);
+  expect(updates).toEqual([{ id: 'bookmark', changes: { title: '新名称' } }]);
 });
