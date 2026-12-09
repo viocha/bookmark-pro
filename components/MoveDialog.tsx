@@ -118,8 +118,8 @@ export function MoveDialog() {
     !isBatchMode && moveTargetNode?.parentId === selectedId;
 
   const dialogTitle = isBatchMode
-    ? `移动 ${moveTargetNodes.length} 个项目`
-    : `移动 ${moveTargetNode?.title || '(无标题)'}`;
+    ? `移动：${moveTargetNodes.length} 个项目`
+    : `移动：${moveTargetNode?.title || '(无标题)'}`;
 
   return (
     <Dialog

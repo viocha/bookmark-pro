@@ -105,9 +105,9 @@ export function FolderTreeItem({
       className={cn(
         'flex items-center h-7 pr-3 cursor-pointer select-none text-xs gap-0.5 min-w-0 rounded-md outline-none transition-colors',
         'hover:bg-accent/60',
-        isSelected && 'bg-primary/15 hover:bg-primary/20',
+        isSelected && 'bg-primary/10 hover:bg-primary/15',
         isContextActive && !isSelected && 'bg-accent/60',
-        isContextActive && isSelected && 'bg-primary/20',
+        isContextActive && isSelected && 'bg-primary/15',
         isDisabled && 'opacity-40 cursor-not-allowed'
       )}
       style={{ paddingLeft: `${depth * 14 + 4}px` }}
