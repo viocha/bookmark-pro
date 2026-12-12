@@ -1,8 +1,9 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Folder } from 'lucide-react';
 import { getBookmarkTree } from '@/lib/bookmark-api';
 import { getRecentBookmarkFolders, folderExists, MAX_FOLDER_OPTIONS, type RecentFolder } from '@/lib/bookmark-storage';
 import { buildFolderTree, findFolderNode, type FolderNode } from '@/lib/folder-tree';
+import { buildBookmarkFolderOptions } from '@/lib/bookmark-folder-options';
 import { getTruncatedTitleProps } from '@/lib/truncated-title';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
@@ -46,7 +47,8 @@ export function BookmarkFolderField({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownOpenRef = useRef(false);
   const [dropdownSearch, setDropdownSearch] = useState('');
-  const [loadedRecentFolders, setLoadedRecentFolders] = useState<RecentFolder[]>([]);
+  const [loadedRecentFolders, setLoadedRecentFolders] = useState<RecentFolder[]>(recentFolders ?? []);
+  const [recentFoldersLoaded, setRecentFoldersLoaded] = useState(recentFolders !== undefined);
   const [loadedFolderTree, setFolderTree] = useState<FolderNode[]>([]);
   const folderTree = useMemo(
     () => bookmarkTree?.[0] ? buildFolderTree(bookmarkTree[0]) : loadedFolderTree,
@@ -54,37 +56,79 @@ export function BookmarkFolderField({
   );
   const folderName = suppliedFolderName ?? findFolderNode(folderTree, folderId)?.title ?? '未知文件夹';
 
+  useEffect(() => {
+    let cancelled = false;
+
+    if (recentFolders !== undefined) {
+      setLoadedRecentFolders(recentFolders);
+      setRecentFoldersLoaded(true);
+    } else {
+      setRecentFoldersLoaded(false);
+      void getRecentBookmarkFolders()
+        .then(folders => {
+          if (!cancelled) setLoadedRecentFolders(folders);
+        })
+        .catch(console.error)
+        .finally(() => {
+          if (!cancelled) setRecentFoldersLoaded(true);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [recentFolders]);
+
+  useEffect(() => {
+    if (bookmarkTree?.[0]) return;
+
+    let cancelled = false;
+    void getBookmarkTree()
+      .then(([root]) => {
+        if (!cancelled && root) setFolderTree(buildFolderTree(root));
+      })
+      .catch(console.error);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bookmarkTree]);
+
   const setOpen = (open: boolean) => {
     dropdownOpenRef.current = open;
     setDropdownOpen(open);
     onOpenChange?.(open);
   };
 
+  const currentFolder = useMemo<RecentFolder>(
+    () => ({
+      id: folderId,
+      title: folderName,
+      path: '',
+    }),
+    [folderId, folderName],
+  );
+
   const dropdownOptions = useMemo(() => {
-    const query = dropdownSearch.trim().toLocaleLowerCase();
-    if (!query) {
-      const recent = (recentFolders ?? loadedRecentFolders).filter(folder => folder.id !== '0');
-      const ids = new Set(recent.map(folder => folder.id));
-      return [
-        ...recent,
-        ...folderTree.filter(node => !ids.has(node.id)).map(node => ({
-          id: node.id, title: node.title, path: '',
-        })),
-      ].slice(0, MAX_FOLDER_OPTIONS);
-    }
-    const options: RecentFolder[] = [];
-    const visit = (nodes: FolderNode[], parentPath: string) => {
-      for (const node of nodes) {
-        const title = node.title;
-        if (title.toLocaleLowerCase().includes(query)) {
-          options.push({ id: node.id, title, path: parentPath });
-        }
-        visit(node.children, [parentPath, title].filter(Boolean).join(' / '));
-      }
-    };
-    visit(folderTree, '');
-    return options.slice(0, MAX_FOLDER_OPTIONS);
-  }, [dropdownSearch, recentFolders, loadedRecentFolders, folderTree]);
+    // Keep the current location stable while recent folders load. The fixed-height
+    // list leaves the remaining area empty until the rest of the options arrive.
+    if (!recentFoldersLoaded && !dropdownSearch.trim()) return [currentFolder];
+
+    return buildBookmarkFolderOptions({
+      currentFolder,
+      recentFolders: recentFolders ?? loadedRecentFolders,
+      folderTree,
+      query: dropdownSearch,
+      limit: MAX_FOLDER_OPTIONS,
+    });
+  }, [
+    currentFolder,
+    dropdownSearch,
+    recentFolders,
+    loadedRecentFolders,
+    recentFoldersLoaded,
+    folderTree,
+  ]);
 
   const handleSelectFolder = async (folder: RecentFolder) => {
     if (!(await folderExists(folder.id))) return;
@@ -98,7 +142,7 @@ export function BookmarkFolderField({
       <div className="flex min-w-0 items-center gap-2">
         <Combobox<RecentFolder>
           items={dropdownOptions}
-          value={{ id: folderId, title: folderName, path: '' }}
+          value={currentFolder}
           isItemEqualToValue={(item, value) => item.id === value.id}
           itemToStringLabel={(item) => item.title}
           itemToStringValue={(item) => item.id}
@@ -120,17 +164,7 @@ export function BookmarkFolderField({
               return;
             }
             setOpen(open);
-            if (open) {
-              if (!recentFolders) void getRecentBookmarkFolders().then(setLoadedRecentFolders);
-              onExpandedChange?.(true);
-              if (!bookmarkTree?.[0]) {
-                getBookmarkTree()
-                  .then(([root]) => {
-                    if (root) setFolderTree(buildFolderTree(root));
-                  })
-                  .catch(console.error);
-              }
-            }
+            if (open) onExpandedChange?.(true);
           }}
           onOpenChangeComplete={(open) => {
             if (!open && !dropdownOpenRef.current) {
