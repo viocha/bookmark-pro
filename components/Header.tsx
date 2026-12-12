@@ -183,36 +183,42 @@ export function Header() {
           已选 {selectedIds.size} 项
         </span>
         <ToolbarAction
+          key="open-tabs"
           label="在新标签页打开"
           icon={<ExternalLink />}
           onClick={handleOpenTabs}
           disabled={selectedIds.size === 0}
         />
         <ToolbarAction
+          key="open-window"
           label="在新窗口打开"
           icon={<AppWindow />}
           onClick={handleOpenWindow}
           disabled={selectedIds.size === 0}
         />
         <ToolbarAction
+          key="open-incognito"
           label="在隐私窗口打开"
           icon={<EyeOff />}
           onClick={handleOpenIncognito}
           disabled={selectedIds.size === 0}
         />
         <ToolbarAction
+          key="batch-move"
           label="移动到"
           icon={<FolderInput />}
           onClick={openBatchMoveDialog}
           disabled={selectedIds.size === 0}
         />
         <ToolbarAction
+          key="batch-delete"
           label="删除"
           icon={<Trash2 />}
           onClick={confirmBatchDelete}
           disabled={selectedIds.size === 0}
         />
         <ToolbarAction
+          key="exit-multi-select"
           label="退出多选"
           icon={<X />}
           onClick={exitMultiSelectMode}
@@ -253,16 +259,19 @@ export function Header() {
               书签管理
             </span>
             <ToolbarAction
+              key="multi-select"
               label="多选模式"
               icon={<CheckSquare2 />}
               onClick={enterMultiSelectMode}
             />
             <ToolbarAction
+              key="search"
               label="搜索 (Ctrl+F)"
               icon={<Search />}
               onClick={handleSearchToggle}
             />
             <ToolbarAction
+              key="settings"
               label="设置"
               icon={<Settings />}
               onClick={() => setShowSettings(true)}

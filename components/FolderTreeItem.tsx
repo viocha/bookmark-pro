@@ -140,7 +140,7 @@ export function FolderTreeItem({
           >
             <ChevronRight
               className={cn(
-                'text-muted-foreground transition-transform duration-200',
+                'text-muted-foreground',
                 expanded && 'rotate-90'
               )}
             />
