@@ -30,8 +30,8 @@ export function FolderPickerPanel({
   const { ready, revealId, displayTree, displayExpandedIds } = picker;
 
   useEffect(() => {
-    if (autoFocusSearch && ready) searchRef.current?.focus();
-  }, [autoFocusSearch, ready]);
+    if (autoFocusSearch) searchRef.current?.focus({ preventScroll: true });
+  }, [autoFocusSearch]);
 
   useEffect(() => {
     if (ready) {
@@ -65,7 +65,6 @@ export function FolderPickerPanel({
           onChange={e => picker.setSearch(e.target.value)}
           aria-label="搜索文件夹"
           placeholder="搜索文件夹…"
-          disabled={!ready}
         />
       </InputGroup>
       <ScrollArea ref={scrollRef} className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-md border" aria-busy={!ready}>

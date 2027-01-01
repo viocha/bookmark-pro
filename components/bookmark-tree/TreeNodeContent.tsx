@@ -106,6 +106,8 @@ export function TreeNodeContent({
   const renameCancelingRef = useRef(false);
   const suppressCloseAutoFocusRef = useRef(false);
   const pendingRenameRef = useRef(false);
+  const pendingMoveRef = useRef<(() => void) | null>(null);
+  const [instantClose, setInstantClose] = useState(false);
   const [contextActive, setContextActive] = useState(false);
   const contextOpenRef = useRef(false);
   const [currentPageReady, setCurrentPageReady] = useState(false);
@@ -149,7 +151,13 @@ export function TreeNodeContent({
   const handleRenameFromMenu = useCallback(() => {
     suppressCloseAutoFocusRef.current = true;
     pendingRenameRef.current = true;
+    setInstantClose(true);
   }, []);
+
+  const handleMoveFromMenu = (action: () => void) => {
+    suppressCloseAutoFocusRef.current = true;
+    pendingMoveRef.current = action;
+  };
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -357,7 +365,7 @@ export function TreeNodeContent({
   const showBatchMenu = multiSelectMode && isSelected && hasMultiSelection;
 
   const batchContextMenuContent = (
-    <ContextMenuContent className="w-48">
+    <ContextMenuContent className="w-48" finalFocus={() => !suppressCloseAutoFocusRef.current}>
       <ContextMenuGroup>
         <ContextMenuItem onClick={handleBatchOpenTabs}>
           <ExternalLink />
@@ -372,7 +380,7 @@ export function TreeNodeContent({
           在隐私窗口打开 ({selectedIds.size})
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onClick={openBatchMoveDialog}>
+        <ContextMenuItem onClick={() => handleMoveFromMenu(openBatchMoveDialog)}>
           <FolderInput />
           移动 ({selectedIds.size})
         </ContextMenuItem>
@@ -497,6 +505,7 @@ export function TreeNodeContent({
   const contextMenuContent = folder ? (
     <ContextMenuContent
       className="w-48"
+      style={instantClose ? { animation: 'none', transition: 'none' } : undefined}
       finalFocus={() => !suppressCloseAutoFocusRef.current}
     >
       <ContextMenuGroup>
@@ -522,7 +531,7 @@ export function TreeNodeContent({
               <Pencil />
               重命名
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => openMoveDialog(node)}>
+            <ContextMenuItem onClick={() => handleMoveFromMenu(() => openMoveDialog(node))}>
               <FolderInput />
               移动
             </ContextMenuItem>
@@ -566,13 +575,13 @@ export function TreeNodeContent({
       </ContextMenuGroup>
     </ContextMenuContent>
   ) : (
-    <ContextMenuContent className="w-48">
+    <ContextMenuContent className="w-48" finalFocus={() => !suppressCloseAutoFocusRef.current}>
       <ContextMenuGroup>
         <ContextMenuItem onClick={handleEdit}>
           <Pencil />
           编辑
         </ContextMenuItem>
-        <ContextMenuItem onClick={() => openMoveDialog(node)}>
+        <ContextMenuItem onClick={() => handleMoveFromMenu(() => openMoveDialog(node))}>
           <FolderInput />
           移动
         </ContextMenuItem>
@@ -643,12 +652,19 @@ export function TreeNodeContent({
         contextOpenRef.current = open;
         if (open) {
           suppressCloseAutoFocusRef.current = false;
+          setInstantClose(false);
+          pendingMoveRef.current = null;
           setContextActive(true);
           if (folder && !showBatchMenu) void loadCurrentPage();
         }
       }}
       onOpenChangeComplete={(open) => {
         if (!open && !contextOpenRef.current) setContextActive(false);
+        if (!open && pendingMoveRef.current) {
+          const move = pendingMoveRef.current;
+          pendingMoveRef.current = null;
+          move();
+        }
         if (!open && pendingRenameRef.current) {
           pendingRenameRef.current = false;
           onRenameStart?.(node.id, node.title);

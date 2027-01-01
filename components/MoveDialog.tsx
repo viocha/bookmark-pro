@@ -136,7 +136,7 @@ export function MoveDialog() {
         if (!open) finishCloseMoveDialog();
       }}
     >
-      <DialogContent className="max-h-[calc(100vh-1rem)] overflow-y-auto">
+      <DialogContent initialFocus={false} className="max-h-[calc(100vh-1rem)] overflow-y-auto">
         <DialogHeader className="pb-0 pr-6 overflow-hidden">
           <DialogTitle className="w-fit max-w-full truncate min-w-0" {...getTruncatedTitleProps(dialogTitle)}>
             {dialogTitle}

@@ -72,6 +72,7 @@ export function FolderTreeItem({
   const cancelingRef = useRef(false);
   const suppressCloseAutoFocusRef = useRef(false);
   const pendingRenameRef = useRef(false);
+  const [instantClose, setInstantClose] = useState(false);
 
   useEffect(() => {
     if (isEditing) {
@@ -96,6 +97,7 @@ export function FolderTreeItem({
   const handleStartRenameFromMenu = useCallback(() => {
     suppressCloseAutoFocusRef.current = true;
     pendingRenameRef.current = true;
+    setInstantClose(true);
   }, []);
 
   const rowContent = (
@@ -191,6 +193,7 @@ export function FolderTreeItem({
             contextOpenRef.current = open;
             if (open) {
               suppressCloseAutoFocusRef.current = false;
+              setInstantClose(false);
               setContextActive(true);
               onContextMenuChange(node.id);
             }
@@ -209,6 +212,7 @@ export function FolderTreeItem({
           <ContextMenuTrigger render={rowContent} />
           <ContextMenuContent
             className="w-40"
+            style={instantClose ? { animation: 'none', transition: 'none' } : undefined}
             finalFocus={() => !suppressCloseAutoFocusRef.current}
           >
             <ContextMenuGroup>

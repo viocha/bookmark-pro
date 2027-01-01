@@ -178,6 +178,31 @@ export function SearchResults() {
   );
 }
 
+// 移动对话框等待菜单关闭后打开，避免菜单退出时将焦点抢回触发项。
+function useMoveMenuHandoff(onMove: () => void) {
+  const pending = useRef(false);
+  const suppressFinalFocus = useRef(false);
+  return {
+    onOpenChange: (open: boolean) => {
+      if (open) {
+        pending.current = false;
+        suppressFinalFocus.current = false;
+      }
+    },
+    onOpenChangeComplete: (open: boolean) => {
+      if (!open && pending.current) {
+        pending.current = false;
+        onMove();
+      }
+    },
+    finalFocus: () => !suppressFinalFocus.current,
+    onMove: () => {
+      pending.current = true;
+      suppressFinalFocus.current = true;
+    },
+  };
+}
+
 function SearchFolderItem({
   node,
   path,
@@ -197,6 +222,7 @@ function SearchFolderItem({
   onDelete: () => void;
   onCreateFolder: () => void;
 }) {
+  const moveMenu = useMoveMenuHandoff(onMove);
   const isProtected = isProtectedNode(node);
   const { addBookmark, openAddBookmarkDialog } = useBookmarkStore.getState();
   const bookmarkInsertPosition = useSettings(s => s.bookmarkInsertPosition);
@@ -257,7 +283,7 @@ function SearchFolderItem({
   };
 
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={moveMenu.onOpenChange} onOpenChangeComplete={moveMenu.onOpenChangeComplete}>
       <ContextMenuTrigger
         className="flex items-start py-1 h-auto min-h-[28px] px-2 cursor-pointer select-none rounded-md transition-colors hover:bg-accent/60 active:bg-accent data-[state=open]:bg-accent/60 text-xs gap-1 overflow-hidden"
         onClick={onOpen}
@@ -276,7 +302,7 @@ function SearchFolderItem({
           )}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-48" finalFocus={moveMenu.finalFocus}>
         <ContextMenuGroup>
           <ContextMenuItem onClick={onLocate}>
             <MapPin />
@@ -297,7 +323,7 @@ function SearchFolderItem({
                 <Pencil />
                 编辑
               </ContextMenuItem>
-              <ContextMenuItem onClick={onMove}>
+              <ContextMenuItem onClick={moveMenu.onMove}>
                 <FolderInput />
                 移动
               </ContextMenuItem>
@@ -341,6 +367,7 @@ function SearchResultItem({
   onDelete: () => void;
   onLocate: () => void;
 }) {
+  const moveMenu = useMoveMenuHandoff(onMove);
   const handleClick = (e: React.MouseEvent) => {
     if (!node.url) return;
     // Let browser handle modifier clicks natively via <a> href
@@ -374,7 +401,7 @@ function SearchResultItem({
     .join('\n');
 
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={moveMenu.onOpenChange} onOpenChangeComplete={moveMenu.onOpenChangeComplete}>
       <ContextMenuTrigger
         render={
           <a
@@ -408,7 +435,7 @@ function SearchResultItem({
           </a>
         }
       />
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-48" finalFocus={moveMenu.finalFocus}>
         <ContextMenuGroup>
           <ContextMenuItem onClick={onLocate}>
             <MapPin />
@@ -419,7 +446,7 @@ function SearchResultItem({
             <Pencil />
             编辑
           </ContextMenuItem>
-          <ContextMenuItem onClick={onMove}>
+          <ContextMenuItem onClick={moveMenu.onMove}>
             <FolderInput />
             移动
           </ContextMenuItem>
